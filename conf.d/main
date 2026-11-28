@@ -21,6 +21,33 @@ unzip -q "$SRC/zencart-$VERSION.zip" -d "$(dirname "$WEBROOT")"
 mv "$(dirname "$WEBROOT")/zencart-${VERSION#v}" "$WEBROOT"
 rm -f "$SRC/zencart-$VERSION.zip"
 
+install -d -m 0755 /usr/local/share/turnkey-zencart
+python3 /usr/local/lib/turnkey-zencart/content-update-plan record "$WEBROOT" \
+    /usr/local/share/turnkey-zencart/content-baseline.json
+
+# Give the wizard useful defaults for the enabled check payment method while
+# allowing stores without a postal address to configure other payment methods.
+python3 /usr/local/lib/turnkey-zencart/customize-wizard "$WEBROOT/admin/index_setup_wizard.php"
+
+# Use the configured store name in page titles and remove sample header copy.
+mkdir -p "$WEBROOT/includes/languages/english/extra_definitions"
+cat > "$WEBROOT/includes/languages/english/extra_definitions/lang.turnkey.php" <<'PHP'
+<?php
+return ['TITLE' => STORE_NAME, 'SITE_TAGLINE' => '', 'HEADER_SALES_TEXT' => ''];
+PHP
+
+# Give customers a useful default while retaining the editable content page.
+for page in "$WEBROOT"/includes/languages/english/html_includes/{,classic/,responsive_classic/}define_checkout_success.php; do
+    printf '%s\n' '<p>Review your order details below.</p>' > "$page"
+done
+for theme in template_default classic responsive_classic; do
+    css="$WEBROOT/includes/templates/$theme/css/stylesheet_turnkey_checkout.css"
+    printf '%s\n' '#checkoutSuccessContactLink { clear: both; }' > "$css"
+    printf '%s\n' '#checkoutsuccessBody #searchContent input[name="keyword"] { max-width: 100%; box-sizing: border-box; }' >> "$css"
+    printf '%s\n' '#checkoutsuccessBody .sideBoxContent { overflow-wrap: anywhere; }' >> "$css"
+    printf '%s\n' '@media (min-width: 601px) and (max-width: 850px) { #checkoutsuccessBody .leftBoxHeading { font-size: 0.9em; } }' >> "$css"
+done
+
 grep -qx "define('PROJECT_VERSION_MAJOR', '2');" "$WEBROOT/includes/version.php"
 grep -qx "define('PROJECT_VERSION_MINOR', '2.2');" "$WEBROOT/includes/version.php"
 
@@ -170,6 +197,15 @@ chown root:www-data \
 chmod 0640 \
     "$WEBROOT/includes/configure.php" \
     "$WEBROOT/manage/includes/configure.php"
+
+# Refuse an automatic upstream update if it would overwrite merchant edits to
+# these managed files. Editable content and appliance overrides are separate.
+(cd "$WEBROOT" && sha256sum \
+    manage/index_setup_wizard.php \
+    includes/languages/english/lang.header.php \
+    includes/languages/english/lang.meta_tags.php \
+    includes/templates/{template_default,classic,responsive_classic}/css/stylesheet.css \
+    > /usr/local/share/turnkey-zencart/managed.sha256)
 
 service mysql stop
 service apache2 stop

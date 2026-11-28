@@ -156,11 +156,34 @@ if [ "$status" = up-to-date ]; then
     exit 0
 fi
 
+content_tool=$UPDATE_ROOT/usr/local/lib/turnkey-zencart/content-update-plan
+content_baseline=$UPDATE_ROOT/usr/local/share/turnkey-zencart/content-baseline.json
+[ -f "$content_baseline" ] || {
+    echo "editable content baseline is missing; review content before updating" >&2
+    exit 1
+}
+python3 "$content_tool" plan "$WEBROOT" "$candidate_root" "$content_baseline" "$TEMP_DIR/content-excludes"
+python3 "$content_tool" record "$candidate_root" "$TEMP_DIR/content-baseline.json"
+
+managed_manifest=$UPDATE_ROOT/usr/local/share/turnkey-zencart/managed.sha256
+if [ -f "$managed_manifest" ]; then
+    if ! (cd "$WEBROOT" && sha256sum --quiet -c "$managed_manifest"); then
+        echo "managed Zen Cart files were modified; resolve those changes before updating" >&2
+        exit 1
+    fi
+    # Fail before changing the installed tree if upstream changed the wizard.
+    python3 "$UPDATE_ROOT/usr/local/lib/turnkey-zencart/customize-wizard" \
+        "$candidate_root/admin/index_setup_wizard.php"
+fi
+
 rsync -a \
     --exclude .git/ \
     --exclude admin/ \
     --exclude zc_install/ \
     --exclude includes/configure.php \
+    --exclude-from "$TEMP_DIR/content-excludes" \
+    --exclude '/includes/languages/english/extra_definitions/lang.turnkey.php' \
+    --exclude '/includes/templates/*/css/stylesheet_turnkey_checkout.css' \
     --exclude cache/ \
     --exclude download/ \
     --exclude images/ \
@@ -186,6 +209,17 @@ chmod 0640 \
     "$WEBROOT/includes/configure.php" \
     "$WEBROOT/manage/includes/configure.php"
 
+if [ -f "$managed_manifest" ]; then
+    (cd "$WEBROOT" && sha256sum \
+        manage/index_setup_wizard.php \
+        includes/languages/english/lang.header.php \
+        includes/languages/english/lang.meta_tags.php \
+        includes/templates/{template_default,classic,responsive_classic}/css/stylesheet.css \
+        > "$TEMP_DIR/managed.sha256")
+    install -m 0644 "$TEMP_DIR/managed.sha256" "$managed_manifest"
+fi
+
+install -m 0644 "$TEMP_DIR/content-baseline.json" "$content_baseline"
 record_tmp="$TEMP_DIR/source"
 cat > "$record_tmp" <<EOF
 version=$candidate_version

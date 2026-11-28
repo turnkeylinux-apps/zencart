@@ -17,7 +17,9 @@ and on top of that:
 
    - ``turnkey-zencart-update`` checks and applies verified Zen Cart v2.2
      patch releases while preserving the store configuration, merchant data,
-     and renamed administrator directory.
+     and renamed administrator directory. If local content conflicts with an
+     upstream change, or the content baseline is unavailable, it stops so you
+     can perform a supervised upgrade.
 
      **Security note**: Major and minor Zen Cart upgrades require a supervised
      upgrade. See the `Zen Cart documentation`_ before changing release

@@ -1,3 +1,20 @@
+turnkey-zencart-19.1 (1) turnkey; urgency=medium
+
+  * Ask for the address customers use to reach the store, and preserve the
+    configured administrator email during reconfiguration.
+  * Use HTTPS consistently for storefront links and refresh Apache after
+    changing the store address.
+  * Replace checkout placeholder text with useful order guidance and improve
+    the confirmation layout at narrow screen widths.
+  * Prefill the setup wizard's owner email, use the owner's name and address
+    for check payments, and guide stores without an address to configure a
+    different payment method.
+  * Use the store name in page titles and remove sample header text.
+  * Preserve edited store content and appliance overrides during updates,
+    apply upstream changes to untouched content, and stop on conflicts.
+
+ -- Liraz Siri <liraz@liraz.org>  Sat, 28 Nov 2026 02:47:33 +0000
+
 turnkey-zencart-19.0.3 (1) turnkey; urgency=medium
 
   * Highlights:
